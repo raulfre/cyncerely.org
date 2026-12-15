@@ -65,6 +65,8 @@
   /* bloom en halation: een vervaagde, versterkte kopie van de kubus die er licht overheen schijnt */
   .stage canvas.bloom { pointer-events: none; mix-blend-mode: screen; }
   .stage canvas#bloom-mask { mix-blend-mode: normal; }   /* legt de kubus zelf weer over de gloed: de gloed zit alleen buiten */
+  /* neon: 18% meer verzadiging op de kubus (de maskerlaag moet gelijk lopen met het beeld eronder) */
+  #gl, #bloom-mask, #cd-canvas { filter: saturate(1.18); }
   #bloom1 { filter: brightness(2.6) contrast(1.3) blur(3px); opacity: .95; }
   #bloom2 { filter: brightness(3) contrast(1.4) blur(20px) saturate(3) hue-rotate(40deg); opacity: 1; }
   .nogl { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 24px; }
