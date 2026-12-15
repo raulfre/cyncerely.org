@@ -838,19 +838,6 @@
   // dus de pagina blijft wit en het kubusvolume vormt de uitsnede van de afbeelding
   backdrop.onBeforeRender = function (r, sc, cam, g, material) { material.colorWrite = r.getRenderTarget() !== null; };
 
-  /* ---------- bewegende achtergrond: blauwe vormen op zwart (TouchDesigner-achtig) ---------- */
-  var bgU = { uTime: { value: 0 }, uAspect: { value: 1 }, uC: { value: new THREE.Vector2() } };
-  var bgPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-    uniforms: bgU, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4( position.xy * 2.0, 0.0, 1.0 ); }',
-    fragmentShader: '\nuniform float uTime; uniform float uAspect; uniform vec2 uC; varying vec2 vUv;\nmat2 rot( float a ) { float c = cos( a ), s = sin( a ); return mat2( c, -s, s, c ); }\nfloat hash( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }\nfloat noise( vec2 p ) {\n  vec2 i = floor( p ); vec2 f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );\n  return mix( mix( hash( i ), hash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash( i + vec2( 0.0, 1.0 ) ), hash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );\n}\nfloat fbm( vec2 p ) { float a = 0.5, s = 0.0; for ( int i = 0; i < 3; i ++ ) { s += a * noise( p ); p = p * 2.03 + 7.1; a *= 0.5; } return s; }\nfloat sdBox( vec2 p, vec2 b ) { vec2 d = abs( p ) - b; return length( max( d, 0.0 ) ) + min( max( d.x, d.y ), 0.0 ); }\nfloat glow( float d, float w ) { return w / ( abs( d ) + w ); }\nvoid main() {\n  vec2 uv = ( vUv - 0.5 ) * vec2( uAspect, 1.0 ) * 2.0;\n  float t = uTime;\n  vec3 blue = vec3( 0.03, 0.2, 1.0 ), cyan = vec3( 0.1, 0.65, 1.0 );\n  vec3 col = vec3( 0.0 );\n\n  // 1. langzame vloeibare wolken\n  vec2 q = uv * 1.1;\n  q += 0.35 * vec2( sin( q.y * 2.0 + t * 0.2 ), cos( q.x * 2.0 - t * 0.17 ) );\n  float n = fbm( q + vec2( t * 0.05, -t * 0.04 ) );\n  col += blue * smoothstep( 0.42, 0.9, n ) * 0.2;\n\n  // 2. tunnel van draaiende vierkanten rond de kubus, ritmisch pulserend\n  vec2 c = uv - uC;\n  for ( int k = 0; k < 6; k ++ ) {\n    float fk = float( k );\n    float sc = 0.55 + fk * 0.28 + 0.05 * sin( t * 0.6 + fk );\n    vec2 r = rot( t * ( 0.08 + 0.03 * fk ) * ( mod( fk, 2.0 ) < 1.0 ? 1.0 : -1.0 ) + fk * 0.5 ) * c;\n    float d = sdBox( r, vec2( sc ) ) - 0.02;\n    float pulse = 0.55 + 0.45 * sin( t * 0.9 - fk * 1.1 );\n    col += mix( blue, cyan, pulse * 0.6 ) * glow( d, 0.006 + 0.004 * fk ) * ( 0.55 - fk * 0.06 ) * ( 0.4 + 0.6 * pulse );\n  }\n\n  // 3. raster van draaiende vormen, alleen enkele lichten op\n  vec2 g = ( uv - uC * 0.3 ) * 2.6;\n  vec2 id = floor( g ); vec2 f = fract( g ) - 0.5;\n  float ph = hash( id ) * 6.2831;\n  float dirn = hash( id + 3.0 ) > 0.5 ? 1.0 : -1.0;\n  f = rot( t * ( 0.25 + hash( id + 7.0 ) * 0.5 ) * dirn + ph ) * f;\n  float shape = mix( sdBox( f, vec2( 0.16 + 0.1 * sin( t * 0.7 + ph ) ) ), length( f ) - 0.2, step( 0.7, hash( id + 11.0 ) ) );\n  float on = smoothstep( 0.55, 0.85, noise( id * 1.3 + t * 0.18 ) );\n  col += ( blue * glow( shape, 0.012 ) * 0.6 + cyan * pow( glow( shape, 0.012 ), 3.0 ) * 0.5 ) * on;\n\n  // 4. lichtlijn die langzaam diagonaal over het beeld veegt\n  float sweep = dot( uv, normalize( vec2( 1.0, 0.6 ) ) ) - mod( t * 0.22, 6.0 ) + 3.0;\n  col += cyan * glow( sweep, 0.01 ) * 0.22;\n\n  // donkere randen: zwart blijft de basis\n  col *= smoothstep( 2.1, 0.35, length( uv * vec2( 0.75, 1.0 ) ) );\n  gl_FragColor = vec4( min( col, vec3( 0.9 ) ), 1.0 );\n}\n'
-  }));
-  bgPlane.frustumCulled = false;
-  bgPlane.renderOrder = -20;
-  // alleen in het hoofdbeeld: in de brekingspass van het glas blijft alles zoals het was
-  bgPlane.onBeforeRender = function (r, sc, cam, g, material) { material.colorWrite = r.getRenderTarget() === null; };
-  scene.add(bgPlane);
-
   var cube = new THREE.Mesh(geo, mats);
   scene.add(cube);
 
@@ -896,7 +883,6 @@
     var sbd = camera.position.z + 9, sbh = 2 * sbd * Math.tan(14 * D);
     sky.scale.set(sbh * camera.aspect * 1.04, sbh * 1.04, 1);
     skyMat.uniforms.uAspect.value = camera.aspect;
-    bgU.uAspect.value = camera.aspect;
   }
   window.addEventListener('resize', resize);
   resize();
@@ -983,7 +969,6 @@
     var dt = clamp((now - last) / 1000, 0, 0.05);
     last = now;
     timeU.value = now / 1000;
-    bgU.uTime.value = reduce ? 0 : now / 1000;
     // bij Archive zweeft de kubus soepel opzij (of omhoog op een smal scherm)
     var vw = stage.clientWidth, vh = stage.clientHeight, spw = (wantShop ? Math.min(vw * 0.86, 380) : Math.min(vw * 0.92, 460));
     var tgx = 0, tgy = 0, narrowTop = null;
@@ -1006,7 +991,6 @@
     off.x += (tgx - off.x) * ko;
     off.y += (tgy - off.y) * ko;
     var cx0 = vw / 2 + off.x, cy0 = vh / 2 + off.y;
-    bgU.uC.value.set(off.x / (vh / 2), -off.y / (vh / 2));
     var tx = tilt.x, ty = tilt.y;
     // de cursor stuurt de draaiing ten opzichte van het midden van de kubus; met Spotify open
     // blijft de kubus rustig draaien zolang de cursor ver weg (bij de Spotify-kaart) is
