@@ -67,10 +67,8 @@
   .stage canvas#bloom-mask { mix-blend-mode: normal; }   /* legt de kubus zelf weer over de gloed: de gloed zit alleen buiten */
   /* neon: 18% meer verzadiging op de kubus (de maskerlaag moet gelijk lopen met het beeld eronder) */
   #gl, #bloom-mask, #cd-canvas { filter: saturate(1.18); }
-  /* bloom staat uit (om te proberen): haal deze regel weg en zet BLOOM in het script op true om hem terug te krijgen */
-  #bloom1, #bloom2, #bloom-mask { display: none; }
-  #bloom1 { filter: brightness(2.6) contrast(1.3) blur(3px); opacity: .95; }
-  #bloom2 { filter: brightness(3) contrast(1.4) blur(20px) saturate(3) hue-rotate(40deg); opacity: 1; }
+  #bloom1 { filter: brightness(2.1) contrast(1.25) blur(3px); opacity: .6; }
+  #bloom2 { filter: brightness(2.3) contrast(1.3) blur(20px) saturate(2.6) hue-rotate(40deg); opacity: .6; }
   .nogl { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 24px; }
 
   .panel {
@@ -208,7 +206,7 @@
   var canvas = document.getElementById('gl');
   var bl1 = document.getElementById('bloom1'), bl2 = document.getElementById('bloom2');
   var blx1 = bl1.getContext('2d'), blx2 = bl2.getContext('2d');
-  var BLOOM = false;
+  var BLOOM = true;
   var blm = document.getElementById('bloom-mask'), blmx = blm.getContext('2d');
   var D = Math.PI / 180;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -838,21 +836,6 @@
   // dus de pagina blijft wit en het kubusvolume vormt de uitsnede van de afbeelding
   backdrop.onBeforeRender = function (r, sc, cam, g, material) { material.colorWrite = r.getRenderTarget() !== null; };
 
-  /* ---------- bewegende achtergrond: bewegingsstreepjes à la Keith Haring, alleen zichtbaar als de kubus beweegt ---------- */
-  var bgU = { uTime: { value: 0 }, uAspect: { value: 1 }, uC: { value: new THREE.Vector2() }, uAct: { value: 0 }, uRot: { value: 0 }, uTilt: { value: 0 }, uDir: { value: new THREE.Vector2() }, uFlow: { value: new THREE.Vector2() }, uR: { value: 0.5 } };
-  var act = 0, bgPh = 0, prevCx = 0, prevCy = 0, dirX = 0, dirY = 0;
-  var bgPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-    uniforms: bgU, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4( position.xy * 2.0, 0.0, 1.0 ); }',
-    fragmentShader: '\nuniform float uTime; uniform float uAspect; uniform vec2 uC; uniform float uAct; uniform vec2 uDir; uniform float uR; varying vec2 vUv;\nfloat hash( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }\n// Keith Haring-achtige bewegingsstreepjes: korte, stoere streepjes die om de kubus staan, vooral achter de bewegingsrichting\nfloat rays( vec2 p, float n, float r0, float seed, vec2 dn, float sp ) {\n  float r = length( p );\n  float a = atan( p.y, p.x );\n  float sector = a / 6.2831853 * n;\n  float id = floor( sector );\n  float fa = fract( sector ) - 0.5;\n  float step4 = floor( uTime * 3.0 + hash( vec2( id, seed ) ) * 7.0 );        // stapsgewijs, als getekend\n  float h1 = hash( vec2( id + seed, step4 ) );\n  float h2 = hash( vec2( id * 1.7 + seed, step4 + 3.0 ) );\n  vec2 rad = vec2( cos( ( id + 0.5 ) / n * 6.2831853 ), sin( ( id + 0.5 ) / n * 6.2831853 ) );\n  float behind = max( 0.0, dot( rad, -dn ) );\n  float side = 1.0 - abs( dot( rad, -dn ) );\n  float wdir = sp * ( 0.15 + 0.85 * pow( behind, 1.4 ) + 0.25 * side ) + ( 1.0 - sp ) * 0.12;\n  float on = step( 1.0 - wdir, h1 );\n  float start = r0 + 0.05 * h2;\n  float len = ( 0.05 + 0.09 * h2 ) * ( 0.5 + sp * 1.1 );\n  float inR = smoothstep( start - 0.003, start + 0.002, r ) * ( 1.0 - smoothstep( start + len - 0.002, start + len + 0.003, r ) );\n  float across = abs( fa ) * ( 6.2831853 / n ) * r;\n  float thick = 0.0045 + 0.002 * h2;\n  float inA = 1.0 - smoothstep( thick - 0.0015, thick, across );\n  return on * inR * inA;\n}\nvoid main() {\n  vec2 uv = ( vUv - 0.5 ) * vec2( uAspect, 1.0 ) * 2.0;\n  float sp = clamp( length( uDir ), 0.0, 1.0 );\n  vec2 dn = sp > 0.001 ? uDir / sp : vec2( 1.0, 0.0 );\n  vec2 p = uv - uC;\n  float m = rays( p, 30.0, uR * 1.55, 1.0, dn, sp ) + 0.8 * rays( p, 22.0, uR * 1.95, 5.0, dn, sp );\n  vec3 col = vec3( 0.1, 0.38, 1.0 ) * min( m, 1.0 ) * 0.7;\n  gl_FragColor = vec4( col * uAct, 1.0 );\n}\n'
-  }));
-  bgPlane.frustumCulled = false;
-  bgPlane.renderOrder = -20;
-  bgPlane.visible = false;
-  // alleen in het hoofdbeeld: in de brekingspass van het glas blijft alles zoals het was
-  bgPlane.onBeforeRender = function (r, sc, cam, g, material) { material.colorWrite = r.getRenderTarget() === null; };
-  scene.add(bgPlane);
-
   var cube = new THREE.Mesh(geo, mats);
   scene.add(cube);
 
@@ -898,7 +881,6 @@
     var sbd = camera.position.z + 9, sbh = 2 * sbd * Math.tan(14 * D);
     sky.scale.set(sbh * camera.aspect * 1.04, sbh * 1.04, 1);
     skyMat.uniforms.uAspect.value = camera.aspect;
-    bgU.uAspect.value = camera.aspect;
   }
   window.addEventListener('resize', resize);
   resize();
@@ -1007,7 +989,6 @@
     off.x += (tgx - off.x) * ko;
     off.y += (tgy - off.y) * ko;
     var cx0 = vw / 2 + off.x, cy0 = vh / 2 + off.y;
-    bgU.uC.value.set(off.x / (vh / 2), -off.y / (vh / 2));
     var tx = tilt.x, ty = tilt.y;
     // de cursor stuurt de draaiing ten opzichte van het midden van de kubus; met Spotify open
     // blijft de kubus rustig draaien zolang de cursor ver weg (bij de Spotify-kaart) is
@@ -1036,21 +1017,6 @@
     var pk = (camera.position.z + 1.6) / camera.position.z;
     backdrop.position.x = cube.position.x * pk;
     backdrop.position.y = cube.position.y * pk;
-    // hoe sneller de kubus draait, hoe meer de blauwe vormen op de achtergrond oplichten en meebewegen
-    // snelheid en richting waarin de kubus draait (schermrichting van het voorvlak)
-    var vxs = (cur.y - prevCy) / Math.max(dt, 0.001), vys = (cur.x - prevCx) / Math.max(dt, 0.001);
-    prevCx = cur.x; prevCy = cur.y;
-    var spd = Math.hypot(vxs, vys);
-    var actT = reduce ? 0 : clamp((spd - 10) / 90, 0, 1);
-    act += (actT - act) * (1 - Math.exp(-dt * (actT > act ? 7 : 1.1)));   // snel aan, langzaam uitdoven
-    var kd = 1 - Math.exp(-dt * 5);
-    dirX += (clamp(vxs / 140, -1, 1) - dirX) * kd; dirY += (clamp(vys / 140, -1, 1) - dirY) * kd;
-    bgU.uFlow.value.x += dirX * dt * 0.9; bgU.uFlow.value.y += dirY * dt * 0.9;   // vormen schuiven door in die richting
-    bgPh += dt * (0.12 + act * 1.2);
-    bgPlane.visible = act > 0.004;   // in rust: geen extra werk voor de videokaart
-    bgU.uDir.value.set(dirX, dirY);
-    bgU.uR.value = cubePx / (vh / 2);
-    bgU.uAct.value = act; bgU.uTime.value = bgPh; bgU.uRot.value = cur.y * D * 0.5; bgU.uTilt.value = cur.x * D * 0.5;
     cube.rotation.set(-cur.x * D, cur.y * D, 0, 'XYZ');
     cube.updateMatrixWorld();
 
