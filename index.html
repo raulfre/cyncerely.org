@@ -966,10 +966,21 @@
     timeU.value = now / 1000;
     // bij Archive zweeft de kubus soepel opzij (of omhoog op een smal scherm)
     var vw = stage.clientWidth, vh = stage.clientHeight, spw = (wantShop ? Math.min(vw * 0.86, 380) : Math.min(vw * 0.92, 460));
-    var tgx = 0, tgy = 0;
+    var tgx = 0, tgy = 0, narrowTop = null;
     if (wantSpotify) {
       if (vw >= 760) tgx = -(vw / 2 + spw / 2) / 2;
-      else tgy = Math.max(-(vh / 2 + panelHalf) / 2, -(vh / 2 - cubePx * 0.8));
+      else {
+        // smal scherm: kubus + kaart vormen samen één groep die verticaal in het midden staat
+        var chh = spot.offsetHeight + 30, cubeH = cubePx * 1.15, gapV = 18;
+        var top0 = Math.max(56, (vh - (cubeH + gapV + chh)) / 2);
+        tgy = top0 + cubeH / 2 - vh / 2;
+        narrowTop = top0 + cubeH + gapV + (chh - 30) / 2;
+      }
+    }
+    if (vw >= 760) { if (spot.style.top) spot.style.top = ''; }
+    else if (wantSpotify && narrowTop !== null) {
+      var stTop = stage.getBoundingClientRect().top, wantTop = Math.round((stTop + narrowTop) * 2) / 2 + 'px';
+      if (spot.style.top !== wantTop) spot.style.top = wantTop;
     }
     var ko = 1 - Math.exp(-dt * 3.2);
     off.x += (tgx - off.x) * ko;
