@@ -67,6 +67,8 @@
   .stage canvas#bloom-mask { mix-blend-mode: normal; }   /* legt de kubus zelf weer over de gloed: de gloed zit alleen buiten */
   /* neon: 18% meer verzadiging op de kubus (de maskerlaag moet gelijk lopen met het beeld eronder) */
   #gl, #bloom-mask, #cd-canvas { filter: saturate(1.18); }
+  /* bloom staat uit (om te proberen): haal deze regel weg en zet BLOOM in het script op true om hem terug te krijgen */
+  #bloom1, #bloom2, #bloom-mask { display: none; }
   #bloom1 { filter: brightness(2.6) contrast(1.3) blur(3px); opacity: .95; }
   #bloom2 { filter: brightness(3) contrast(1.4) blur(20px) saturate(3) hue-rotate(40deg); opacity: 1; }
   .nogl { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 24px; }
@@ -206,6 +208,7 @@
   var canvas = document.getElementById('gl');
   var bl1 = document.getElementById('bloom1'), bl2 = document.getElementById('bloom2');
   var blx1 = bl1.getContext('2d'), blx2 = bl2.getContext('2d');
+  var BLOOM = false;
   var blm = document.getElementById('bloom-mask'), blmx = blm.getContext('2d');
   var D = Math.PI / 180;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1036,7 +1039,7 @@
       f.mat.emissiveIntensity = 0.12 + 0.5 * glow[i];
     }
     renderer.render(scene, camera);
-    try {   // vervaagde kopieën van het beeld vormen de bloom (rechtstreeks na het tekenen kopiëren)
+    if (BLOOM) try {   // vervaagde kopieën van het beeld vormen de bloom (rechtstreeks na het tekenen kopiëren)
       blx1.drawImage(canvas, 0, 0, bl1.width, bl1.height);
       blx2.drawImage(canvas, 0, 0, bl2.width, bl2.height);
       // kubus zelf er weer overheen: de gloed is alleen buiten de kubus zichtbaar
